@@ -51,8 +51,6 @@ export default function AdminLayout({
       const supabase = createClient();
       await supabase.auth.signOut();
       
-      // Clear mock cookie too if present
-      document.cookie = "sb-access-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC;";
       
       router.push('/');
       router.refresh();

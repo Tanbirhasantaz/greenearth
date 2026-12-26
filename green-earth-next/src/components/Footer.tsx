@@ -15,7 +15,12 @@ export default function Footer() {
 
   const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email) return;
+    const cleanEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setStatus('error');
+      setErrorMessage(t('Please enter a valid email address.', 'একটি সঠিক ইমেইল ঠিকানা দিন।'));
+      return;
+    }
 
     setStatus('loading');
     setErrorMessage('');
@@ -24,7 +29,7 @@ export default function Footer() {
       const supabase = createClient();
       const { error } = await supabase
         .from('newsletter_subscribers')
-        .insert([{ email }]);
+        .insert([{ email: cleanEmail }]);
 
       if (error) {
         if (error.code === '23505') { // Duplicate unique key

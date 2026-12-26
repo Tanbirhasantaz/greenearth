@@ -225,3 +225,71 @@ CREATE POLICY "Allow public read access to site_settings" ON site_settings
 
 CREATE POLICY "Allow authenticated full write to site_settings" ON site_settings
   FOR ALL TO authenticated USING (true);
+
+-- Restrict all admin mutations to the configured administrator account.
+-- Supabase Auth stores the account email in auth.jwt().
+DROP POLICY IF EXISTS "Allow authenticated full write to projects" ON projects;
+DROP POLICY IF EXISTS "Allow authenticated full write to blog_posts" ON blog_posts;
+DROP POLICY IF EXISTS "Allow authenticated full write to team_members" ON team_members;
+DROP POLICY IF EXISTS "Allow authenticated full access to volunteers" ON volunteers;
+DROP POLICY IF EXISTS "Allow authenticated full access to donations" ON donations;
+DROP POLICY IF EXISTS "Allow authenticated full write to gallery_items" ON gallery_items;
+DROP POLICY IF EXISTS "Allow authenticated full access to newsletter_subscribers" ON newsletter_subscribers;
+DROP POLICY IF EXISTS "Allow authenticated full access to contact_messages" ON contact_messages;
+DROP POLICY IF EXISTS "Allow authenticated full write to site_settings" ON site_settings;
+
+CREATE POLICY "Only administrator may mutate projects" ON projects
+  FOR ALL TO authenticated
+  USING ((auth.jwt() ->> 'email') = 'greenearthbd.25@gmail.com')
+  WITH CHECK ((auth.jwt() ->> 'email') = 'greenearthbd.25@gmail.com');
+
+CREATE POLICY "Only administrator may mutate blog_posts" ON blog_posts
+  FOR ALL TO authenticated
+  USING ((auth.jwt() ->> 'email') = 'greenearthbd.25@gmail.com')
+  WITH CHECK ((auth.jwt() ->> 'email') = 'greenearthbd.25@gmail.com');
+
+CREATE POLICY "Only administrator may mutate team_members" ON team_members
+  FOR ALL TO authenticated
+  USING ((auth.jwt() ->> 'email') = 'greenearthbd.25@gmail.com')
+  WITH CHECK ((auth.jwt() ->> 'email') = 'greenearthbd.25@gmail.com');
+
+CREATE POLICY "Only administrator may manage volunteers" ON volunteers
+  FOR ALL TO authenticated
+  USING ((auth.jwt() ->> 'email') = 'greenearthbd.25@gmail.com')
+  WITH CHECK ((auth.jwt() ->> 'email') = 'greenearthbd.25@gmail.com');
+
+CREATE POLICY "Only administrator may manage donations" ON donations
+  FOR ALL TO authenticated
+  USING ((auth.jwt() ->> 'email') = 'greenearthbd.25@gmail.com')
+  WITH CHECK ((auth.jwt() ->> 'email') = 'greenearthbd.25@gmail.com');
+
+CREATE POLICY "Only administrator may mutate gallery_items" ON gallery_items
+  FOR ALL TO authenticated
+  USING ((auth.jwt() ->> 'email') = 'greenearthbd.25@gmail.com')
+  WITH CHECK ((auth.jwt() ->> 'email') = 'greenearthbd.25@gmail.com');
+
+CREATE POLICY "Only administrator may manage subscribers" ON newsletter_subscribers
+  FOR ALL TO authenticated
+  USING ((auth.jwt() ->> 'email') = 'greenearthbd.25@gmail.com')
+  WITH CHECK ((auth.jwt() ->> 'email') = 'greenearthbd.25@gmail.com');
+
+CREATE POLICY "Only administrator may manage contact_messages" ON contact_messages
+  FOR ALL TO authenticated
+  USING ((auth.jwt() ->> 'email') = 'greenearthbd.25@gmail.com')
+  WITH CHECK ((auth.jwt() ->> 'email') = 'greenearthbd.25@gmail.com');
+
+CREATE POLICY "Only administrator may mutate site_settings" ON site_settings
+  FOR ALL TO authenticated
+  USING ((auth.jwt() ->> 'email') = 'greenearthbd.25@gmail.com')
+  WITH CHECK ((auth.jwt() ->> 'email') = 'greenearthbd.25@gmail.com');
+
+-- Public submissions must remain in safe, reviewable states.
+DROP POLICY IF EXISTS "Allow public insert to volunteers" ON volunteers;
+CREATE POLICY "Allow safe public volunteer submissions" ON volunteers
+  FOR INSERT TO public
+  WITH CHECK (status = 'new');
+
+DROP POLICY IF EXISTS "Allow public insert to donations" ON donations;
+CREATE POLICY "Allow safe public donation submissions" ON donations
+  FOR INSERT TO public
+  WITH CHECK (status = 'pending' AND amount > 0);

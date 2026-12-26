@@ -168,22 +168,18 @@ async function handleFallback(url: string, init?: RequestInit): Promise<Response
 
   // 1. Admin login fallback
   if (path === '/api/admin/login' && method === 'POST') {
-    const { username, email, password } = body || {};
-    const settings = await cloudRead<any>('settings.json', 'ge_db_settings', {});
-    const storedPassword = settings?.password || 'greenearth2026';
-    const identifier = (username || email || '').trim().toLowerCase();
-    if ((identifier === 'admin' || identifier === 'greenearthbd.25@gmail.com') && password === storedPassword) {
-      responseData = { success: true, token: 'demo-token-client-2026' };
-    } else {
-      status = 401;
-      responseData = { success: false, error: 'Invalid username or password' };
-    }
+    status = 503;
+    responseData = { success: false, error: 'Offline login is unavailable. Start the backend and use the configured administrator account.' };
   }
   
   // 2. Settings fallback
   else if (path === '/api/settings') {
     if (method === 'GET') {
-      responseData = await cloudRead<any>('settings.json', 'ge_db_settings', {});
+      const settings = await cloudRead<any>('settings.json', 'ge_db_settings', {});
+      const publicSettings = { ...settings };
+      delete publicSettings.password;
+      delete publicSettings.username;
+      responseData = publicSettings;
     } else if (method === 'POST') {
       const current = await cloudRead<any>('settings.json', 'ge_db_settings', {});
       const updated = { ...current, ...body };

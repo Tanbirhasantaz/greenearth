@@ -34,7 +34,8 @@ export async function updateSession(request: NextRequest) {
 
   // Guard all /admin routes except /admin/login
   if (request.nextUrl.pathname.startsWith('/admin') && !request.nextUrl.pathname.startsWith('/admin/login')) {
-    if (!user) {
+    const adminEmail = 'greenearthbd.25@gmail.com';
+    if (!user || user.email?.toLowerCase() !== adminEmail) {
       const url = request.nextUrl.clone();
       url.pathname = '/admin/login';
       return NextResponse.redirect(url);

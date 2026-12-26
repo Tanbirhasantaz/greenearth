@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useLanguage } from '@/context/LanguageContext';
 import { createClient } from '@/lib/supabase/client';
 import { Heart, Award, CheckCircle2, ChevronRight, AlertCircle, RefreshCw } from 'lucide-react';
 
-export default function GetInvolvedPage() {
+function GetInvolvedContent() {
   const searchParams = useSearchParams();
   const { isBangla, t } = useLanguage();
 
@@ -60,14 +60,20 @@ export default function GetInvolvedPage() {
     e.preventDefault();
     setVolStatus('submitting');
 
+    const cleanEmail = volEmail.trim().toLowerCase();
+    if (!volName.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || !volPhone.trim()) {
+      setVolStatus('error');
+      return;
+    }
+
     try {
       const supabase = createClient();
       const { error } = await supabase
         .from('volunteers')
         .insert([{
-          name: volName,
-          email: volEmail,
-          phone: volPhone,
+          name: volName.trim(),
+          email: cleanEmail,
+          phone: volPhone.trim(),
           area_of_interest: volInterest,
           message: volMessage,
           status: 'new'
@@ -91,14 +97,21 @@ export default function GetInvolvedPage() {
     e.preventDefault();
     setDonStatus('submitting');
 
+    const amount = Number(donAmount);
+    const cleanEmail = donEmail.trim().toLowerCase();
+    if (!donName.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || !Number.isFinite(amount) || amount <= 0) {
+      setDonStatus('error');
+      return;
+    }
+
     try {
       const supabase = createClient();
       const { error } = await supabase
         .from('donations')
         .insert([{
-          donor_name: donName,
-          email: donEmail,
-          amount: parseFloat(donAmount),
+          donor_name: donName.trim(),
+          email: cleanEmail,
+          amount,
           method: donMethod,
           transaction_id: donTrx,
           status: 'pending'
@@ -451,5 +464,13 @@ export default function GetInvolvedPage() {
         </div>
       </section>
     </div>
+  );
+}
+
+export default function GetInvolvedPage() {
+  return (
+    <Suspense fallback={<div className="min-h-[60vh]" />}>
+      <GetInvolvedContent />
+    </Suspense>
   );
 }

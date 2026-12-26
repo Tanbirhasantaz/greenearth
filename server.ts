@@ -374,7 +374,6 @@ function initializeDataFiles() {
   if (!fs.existsSync(filePaths.settings)) {
     const initialSettings = {
       username: "admin",
-      password: "greenearth2026", // Default secure, simple password
       orgName: "Green Earth",
       tagline: "Cleaner, Greener & Sustainable Future",
       taglineBn: "পরিচ্ছন্ন, সবুজ ও টেকসই ভবিষ্যৎ",
@@ -732,10 +731,14 @@ async function startServer() {
   };
 
   const writeData = async <T>(filename: string, data: T): Promise<void> => {
+    let localWriteSucceeded = true;
+    let cloudWriteSucceeded = !supabase;
+
     // Always write to local filesystem first
     try {
       fs.writeFileSync(getFilePath(filename), JSON.stringify(data, null, 2), "utf-8");
     } catch (e) {
+      localWriteSucceeded = false;
       console.error(`Local write error for ${filename}:`, e);
     }
 
@@ -747,11 +750,19 @@ async function startServer() {
           .upsert({ key: filename, value: data, updated_at: new Date().toISOString() });
 
         if (error) {
+          cloudWriteSucceeded = false;
           console.warn(`Supabase write warning for ${filename}:`, error.message || error);
+        } else {
+          cloudWriteSucceeded = true;
         }
       } catch (err) {
+        cloudWriteSucceeded = false;
         console.warn(`Error writing ${filename} to Supabase:`, err);
       }
+    }
+
+    if (!localWriteSucceeded && !cloudWriteSucceeded) {
+      throw new Error(`Failed to persist ${filename}`);
     }
   };
 
@@ -760,8 +771,8 @@ async function startServer() {
      AUTHENTICATION & SECURITY HELPERS
      ============================================== */
   const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || "greenearthbd.25@gmail.com").trim().toLowerCase();
-  const ADMIN_DEFAULT_PASSWORD = process.env.ADMIN_PASSWORD || "greenearth2026";
-  const JWT_SECRET = process.env.ADMIN_JWT_SECRET || process.env.SESSION_SECRET || "green-earth-secret-key-change-in-production-2026";
+  const ADMIN_DEFAULT_PASSWORD = process.env.ADMIN_PASSWORD || "";
+  const JWT_SECRET = process.env.ADMIN_JWT_SECRET || process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex");
 
   function hashPassword(password: string): string {
     const salt = crypto.randomBytes(16).toString("hex");
@@ -797,8 +808,6 @@ async function startServer() {
 
   function verifyAdminToken(token: string): boolean {
     if (!token) return false;
-    if (token === "green-earth-admin-token-2026") return true;
-
     const parts = token.split(".");
     if (parts.length !== 2) return false;
     const [data, sig] = parts;
@@ -808,7 +817,7 @@ async function startServer() {
     try {
       const payload = JSON.parse(Buffer.from(data, "base64url").toString("utf8"));
       if (!payload.exp || Date.now() > payload.exp) return false;
-      return true;
+      return payload.email === ADMIN_EMAIL;
     } catch {
       return false;
     }
@@ -864,49 +873,10 @@ async function startServer() {
 
   // Auth: Secure Admin Registration (Sign Up)
   app.post("/api/admin/signup", async (req, res) => {
-    try {
-      const { email, password } = req.body;
-      const normalizedEmail = (email || "").trim().toLowerCase();
-
-      // STRICT CHECK: Only authorized admin email can sign up
-      if (normalizedEmail !== ADMIN_EMAIL) {
-        console.log("SIGNUP REJECTED: Unauthorized email attempt:", normalizedEmail);
-        return res.status(403).json({ 
-          success: false, 
-          error: `Only ${ADMIN_EMAIL} is authorized to register as administrator.`
-        });
-      }
-
-      if (!password || password.length < 6) {
-        return res.status(400).json({ 
-          success: false, 
-          error: "Password must be at least 6 characters long." 
-        });
-      }
-
-      const settings = await readData<any>("settings.json");
-      const updatedSettings = {
-        ...settings,
-        username: ADMIN_EMAIL,
-        email: ADMIN_EMAIL,
-        password: hashPassword(password),
-        registered: true,
-        registeredAt: new Date().toISOString()
-      };
-
-      await writeData("settings.json", updatedSettings);
-      console.log("SIGNUP SUCCESSFUL for", ADMIN_EMAIL);
-
-      const token = generateAdminToken(ADMIN_EMAIL);
-      res.json({ 
-        success: true, 
-        token, 
-        message: `Admin account registered successfully for ${ADMIN_EMAIL}! Access granted.` 
-      });
-    } catch (err: any) {
-      console.error("Signup error:", err);
-      res.status(500).json({ success: false, error: "Internal server error during registration." });
-    }
+    res.status(403).json({
+      success: false,
+      error: "Public administrator registration is disabled."
+    });
   });
 
   // Upload API: handles base64 image uploads from Admin Portal
@@ -933,6 +903,10 @@ async function startServer() {
       const mimeType = matches[1];
       const base64Data = matches[2];
       const buffer = Buffer.from(base64Data, "base64");
+      const allowedMimeTypes = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
+      if (!allowedMimeTypes.has(mimeType.toLowerCase())) {
+        return res.status(400).json({ error: "Only JPEG, PNG, GIF, and WebP images are allowed." });
+      }
 
       // Extract extension
       let extension = "png";
@@ -1129,19 +1103,29 @@ async function startServer() {
 
   app.post("/api/volunteers", submissionRateLimiter, async (req, res) => {
     const volunteers = await readData<any[]>("volunteers.json");
-    const newVol = req.body;
-    const customId = (req.body?.id && String(req.body.id).trim()) ? String(req.body.id).trim() : ("vol-" + Date.now());
-    newVol.id = customId;
-    newVol.date = newVol.date || new Date().toISOString();
-    delete newVol._originalId;
-    delete newVol._isNew;
-
-    const existingIndex = volunteers.findIndex((v) => String(v.id) === String(newVol.id));
-    if (existingIndex !== -1) {
-      volunteers[existingIndex] = { ...volunteers[existingIndex], ...newVol };
-    } else {
-      volunteers.unshift(newVol); // Newest first
+    const body = req.body || {};
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    if (!name || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ success: false, error: "A valid name and email are required." });
     }
+    const newVol: any = {
+      name,
+      email,
+      phone: typeof body.phone === "string" ? body.phone.trim() : "",
+      interest: typeof body.interest === "string" ? body.interest : (typeof body.areaOfInterest === "string" ? body.areaOfInterest : ""),
+      message: typeof body.message === "string" ? body.message.slice(0, 5000) : "",
+      membership: typeof body.membership === "string" ? body.membership : "",
+      membershipStatus: typeof body.membershipStatus === "string" ? body.membershipStatus : "",
+      profession: typeof body.profession === "string" ? body.profession : "",
+      location: typeof body.location === "string" ? body.location : "",
+      bloodGroup: typeof body.bloodGroup === "string" ? body.bloodGroup : "",
+      availability: typeof body.availability === "string" ? body.availability : "",
+      status: "pending"
+    };
+    newVol.id = "vol-" + Date.now();
+    newVol.date = new Date().toISOString();
+    volunteers.unshift(newVol);
 
     await writeData("volunteers.json", volunteers);
     res.json({ success: true, volunteer: newVol });
@@ -1193,10 +1177,24 @@ async function startServer() {
 
   app.post("/api/donations", submissionRateLimiter, async (req, res) => {
     const donations = await readData<any[]>("donations.json");
-    const newDon = req.body;
+    const body = req.body || {};
+    const amount = Number(body.amount);
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !Number.isFinite(amount) || amount <= 0) {
+      return res.status(400).json({ success: false, error: "A valid email and positive donation amount are required." });
+    }
+    const newDon: any = {
+      name: typeof body.name === "string" ? body.name.trim().slice(0, 255) : "",
+      email,
+      phone: typeof body.phone === "string" ? body.phone.trim().slice(0, 50) : "",
+      amount,
+      method: typeof body.method === "string" ? body.method : (typeof body.paymentMethod === "string" ? body.paymentMethod : ""),
+      paymentMethod: typeof body.paymentMethod === "string" ? body.paymentMethod : (typeof body.method === "string" ? body.method : ""),
+      transactionId: typeof (body.transactionId || body.transId) === "string" ? (body.transactionId || body.transId).slice(0, 100) : ""
+    };
     newDon.id = "don-" + Date.now();
     newDon.date = new Date().toISOString();
-    newDon.status = newDon.status || "verified"; // Auto-verify or wait for transaction verification
+    newDon.status = "pending";
     donations.unshift(newDon); // Newest first
 
     await writeData("donations.json", donations);
@@ -1282,7 +1280,10 @@ async function startServer() {
     const subscribers = Array.isArray(rawSubs) ? rawSubs : [];
     const email = extractCleanEmail(req.body?.email || req.body);
 
-    if (email && email.includes('@')) {
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ success: false, error: "A valid email address is required." });
+    }
+    if (email) {
       const exists = subscribers.some((s) => extractCleanEmail(s).toLowerCase() === email.toLowerCase());
       if (!exists) {
         subscribers.unshift({ email, date: new Date().toISOString().split('T')[0] });
@@ -1310,7 +1311,20 @@ async function startServer() {
 
   app.post("/api/contacts", submissionRateLimiter, async (req, res) => {
     const contacts = await readData<any[]>("contacts.json");
-    const newContact = req.body;
+    const body = req.body || {};
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const message = typeof body.message === "string" ? body.message.trim() : "";
+    if (!name || !email || !message || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ success: false, error: "Name, email, and message are required." });
+    }
+    const newContact = {
+      name: name.slice(0, 255),
+      email,
+      phone: typeof body.phone === "string" ? body.phone.trim().slice(0, 50) : "",
+      subject: typeof body.subject === "string" ? body.subject.trim().slice(0, 255) : "",
+      message: message.slice(0, 5000)
+    } as any;
     newContact.id = "cont-" + Date.now();
     newContact.date = new Date().toISOString();
     contacts.unshift(newContact); // Newest first
@@ -1364,7 +1378,13 @@ async function startServer() {
 
   // Settings API
   app.get("/api/settings", async (req, res) => {
-    res.json(await readData("settings.json"));
+    const settings = await readData<any>("settings.json");
+    const publicSettings = { ...settings };
+    delete publicSettings.password;
+    delete publicSettings.username;
+    delete publicSettings.registered;
+    delete publicSettings.registeredAt;
+    res.json(publicSettings);
   });
 
   app.post("/api/settings", requireAdminAuth, async (req, res) => {

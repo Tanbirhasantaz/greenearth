@@ -12,9 +12,7 @@ INSERT INTO site_settings (key, value, description) VALUES
 ('stat_planted_saplings', '25,000+', 'Number of planted saplings'),
 ('stat_schools_powered', '15', 'Number of solar powered schools'),
 ('stat_clean_water_users', '8,000+', 'Number of residents receiving clean water'),
-('stat_active_volunteers', '1,200+', 'Number of active volunteers across Bangladesh'),
-('admin_username', 'admin', 'Default dashboard username'),
-('admin_password', 'greenearth2026', 'Default dashboard password (for local/manual checks if needed)');
+('stat_active_volunteers', '1,200+', 'Number of active volunteers across Bangladesh');
 
 
 -- Seed Projects

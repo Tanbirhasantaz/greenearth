@@ -95,6 +95,7 @@ interface Volunteer {
   profession?: string;
   availability?: string;
   membership?: string;
+  membershipStatus?: string;
 }
 
 interface Donation {
@@ -174,6 +175,7 @@ interface OrgSettings {
   aboutTeamLabelBn?: string;
   aboutTeamTitle?: string;
   aboutTeamTitleBn?: string;
+  footerFbUrl?: string;
 }
 
 type AdminTab = 'dashboard' | 'projects' | 'blogs' | 'volunteers' | 'donations' | 'team' | 'gallery' | 'testimonials' | 'subscribers' | 'contacts' | 'settings' | 'corevalues' | 'milestones' | 'popup';
@@ -424,9 +426,19 @@ export default function Admin({ isBangla = false, settings: parentSettings, onSe
   useEffect(() => {
     const token = localStorage.getItem('green-earth-admin-token-2026');
     if (token) {
-      setIsAuthenticated(true);
-      const cached = loadFromLocalCache();
-      fetchAllData(!cached);
+      fetch('/api/volunteers', {
+        headers: { Authorization: `Bearer ${token}` }
+      }).then((response) => {
+        if (response.ok) {
+          setIsAuthenticated(true);
+          const cached = loadFromLocalCache();
+          fetchAllData(!cached);
+        } else {
+          localStorage.removeItem('green-earth-admin-token-2026');
+        }
+      }).catch(() => {
+        localStorage.removeItem('green-earth-admin-token-2026');
+      });
     }
   }, []);
 
@@ -539,7 +551,7 @@ export default function Admin({ isBangla = false, settings: parentSettings, onSe
       const cachedDons = localStorage.getItem('donations');
       if (cachedDons) { setDonations(JSON.parse(cachedDons)); hasLoaded = true; }
 
-      const cachedSubs = localStorage.getItem('subscribers');
+      const cachedSubs = localStorage.getItem('subscribers') || localStorage.getItem('ge_db_subscribers');
       if (cachedSubs) {
         const parsedSubs = JSON.parse(cachedSubs);
         if (Array.isArray(parsedSubs)) {
@@ -1651,6 +1663,17 @@ export default function Admin({ isBangla = false, settings: parentSettings, onSe
   };
 
   // Helper to generate direct Gmail Compose URL with REAL website & volunteer data
+  const getProfessionLabel = (prof?: string) => {
+    switch (prof) {
+      case 'student': return 'Student';
+      case 'job_holder': return 'Job Holder / Professional';
+      case 'academician': return 'Teacher / Researcher';
+      case 'business': return 'Business Owner';
+      case 'other': return 'Other';
+      default: return prof || '';
+    }
+  };
+
   const getVolunteerGmailUrl = (vol?: Volunteer | null) => {
     if (!vol || !vol.email) return '#';
     try {
@@ -2091,28 +2114,10 @@ ${orgName} Bangladesh`;
             </div>
           </div>
 
-          {/* Tab Selection */}
-          <div className="flex border-b border-gray-100 mb-6 font-sans text-sm">
-            <button
-              onClick={() => { setIsSignUp(false); setLoginError(''); setSignUpError(''); }}
-              className={`flex-1 pb-3 text-center font-bold tracking-wide transition-all ${
-                !isSignUp 
-                  ? 'border-b-2 border-[#1F5E2E] text-[#1F5E2E]' 
-                  : 'text-gray-400 hover:text-gray-600'
-              }`}
-            >
+          <div className="border-b border-gray-100 mb-6 font-sans text-sm">
+            <span className="inline-block pb-3 text-center font-bold tracking-wide border-b-2 border-[#1F5E2E] text-[#1F5E2E]">
               {isBangla ? 'লগইন করুন' : 'Sign In'}
-            </button>
-            <button
-              onClick={() => { setIsSignUp(true); setLoginError(''); setSignUpError(''); }}
-              className={`flex-1 pb-3 text-center font-bold tracking-wide transition-all ${
-                isSignUp 
-                  ? 'border-b-2 border-[#1F5E2E] text-[#1F5E2E]' 
-                  : 'text-gray-400 hover:text-gray-600'
-              }`}
-            >
-              {isBangla ? 'অ্যাডমিন সাইন আপ' : 'Admin Sign Up'}
-            </button>
+            </span>
           </div>
 
           {!isSignUp ? (

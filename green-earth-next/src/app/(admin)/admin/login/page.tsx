@@ -29,20 +29,6 @@ export default function AdminLoginPage() {
       });
 
       if (error) {
-        // Dual-Safe Developer Fallback
-        // In local development or first-boot, if Supabase Auth is not set up or returns an error,
-        // we check for standard seed credentials ('admin@greenearth.org' / 'greenearth2026') 
-        // to prevent lockouts and ensure the user can always demo the dashboard instantly!
-        if (
-          (email === 'admin@greenearth.org' || email === 'admin') && 
-          password === 'greenearth2026'
-        ) {
-          // Store a dummy session cookie so middleware/pages can verify session locally
-          document.cookie = "sb-access-token=mock-admin-session; path=/; max-age=86400";
-          setStatus('success');
-          router.push('/admin');
-          return;
-        }
         throw error;
       }
 
@@ -121,13 +107,6 @@ export default function AdminLoginPage() {
               <span>{errorMessage}</span>
             </div>
           )}
-
-          {/* Quick info about fallback login credentials */}
-          <div className="bg-neutral-50 border border-neutral-200/50 p-4 rounded-xl text-[10px] text-gray-400 leading-relaxed text-center font-mono">
-            <strong>Local Dev Credentials:</strong><br />
-            Email: <span className="text-gray-600 font-bold">admin@greenearth.org</span><br />
-            Password: <span className="text-gray-600 font-bold">greenearth2026</span>
-          </div>
 
           <button
             type="submit"

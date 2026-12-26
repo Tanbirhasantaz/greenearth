@@ -250,7 +250,7 @@ export default function Involved({ isBangla, onFormSuccess, settings }: Involved
         paymentMethod: paymentMethod,
         transactionId: txnId,
         transId: txnId,
-        status: 'verified',
+        status: 'pending',
         date: new Date().toISOString()
       };
 

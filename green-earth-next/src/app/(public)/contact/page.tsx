@@ -40,11 +40,25 @@ export default function ContactPage() {
     e.preventDefault();
     setStatus('submitting');
 
+    const cleanName = name.trim();
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanSubject = subject.trim();
+    const cleanMessage = message.trim();
+    if (!cleanName || !cleanSubject || !cleanMessage || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setStatus('error');
+      return;
+    }
+
     try {
       const supabase = createClient();
       const { error } = await supabase
         .from('contact_messages')
-        .insert([{ name, email, subject, message }]);
+        .insert([{
+          name: cleanName,
+          email: cleanEmail,
+          subject: cleanSubject,
+          message: cleanMessage
+        }]);
 
       if (error) throw error;
 
